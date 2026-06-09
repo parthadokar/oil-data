@@ -4,6 +4,12 @@ from pathlib import Path
 
 import pandas as pd
 import requests
+from apscheduler.schedulers.background import (
+    BackgroundScheduler,  # runs tasks in the background
+)
+from apscheduler.triggers.cron import (
+    CronTrigger,  # allows us to specify a recurring time for execution
+)
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 
@@ -164,3 +170,31 @@ def extract_crude_oil(commodity: str = "wti"):
         "rows": len(df),
         "file": str(file_path),
     }
+
+
+def scheduled_crude_oil_extract():
+    """
+    Scheduled job to extract both WTI and Brent crude oil prices daily.
+    """
+    try:
+        for commodity in ["wti", "brent"]:
+            result = extract_crude_oil(commodity=commodity)
+            print(f"[{datetime.now(timezone.utc).isoformat()}] Success:", result)
+
+    except Exception as e:
+        print(
+            f"[{datetime.now(timezone.utc).isoformat()}] Scheduled extraction failed:",
+            str(e),
+        )
+
+
+scheduler = BackgroundScheduler(timezone="Asia/Kolkata")
+
+scheduler.add_job(
+    scheduled_crude_oil_extract,
+    CronTrigger(hour=9, minute=0),  # runs every day at 9:00 AM IST
+    id="daily_crude_oil_extract",
+    replace_existing=True,
+)
+
+scheduler.start()
